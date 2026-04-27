@@ -1,0 +1,51 @@
+schema: spec-driven
+
+context: |
+  Project: Recipe Manager — Senior Fullstack Engineer Interview
+  Domain: Recipe CRUD application (browse, search, filter, create, edit, delete)
+
+  Tech stack:
+    - Next.js 15 (App Router) — pages and API routes under src/app/
+    - MUI v6 + Emotion — UI components imported individually (tree-shaken)
+    - React Query v5 (TanStack) — useQuery / useMutation for all data fetching
+    - Mongoose v8 + mongodb-memory-server — embedded MongoDB, no external DB required
+    - Zod v3 — validation schemas co-located with Mongoose models in src/lib/schemas/
+    - TypeScript 5 — strict mode + noUncheckedIndexedAccess enabled
+    - Vitest v2 + @testing-library/react + jsdom — unit and integration tests
+    - pnpm 9 — package manager (Node >= 20 required)
+
+  Conventions:
+    - Path alias: @/* → src/*
+    - API routes: src/app/api/<resource>/route.ts
+    - Shared utilities: src/lib/ (db.ts, schemas/, recipe-keys.ts, query-client.ts)
+    - Zod schema and Mongoose model are co-located in the same file
+    - React Query key factories via src/lib/recipe-keys.ts
+    - Interactive pages use 'use client'; server components are the default
+    - Business rules enforced on BOTH client (Zod) and server (API boundary validation)
+    - Follow patterns established in src/app/recipes-example/ and src/app/api/recipes/example/
+
+  Constraints:
+    - Do NOT modify tsconfig.json compiler flags, eslint config, or next.config.ts without documenting in REFLECTION.md
+    - reactStrictMode is intentionally disabled — do not re-enable without documenting why
+    - New npm packages are allowed but must be documented in REFLECTION.md
+    - Conventional commits style preferred
+
+  Recipe schema fields: title, description, servings, prepMin, cookMin,
+    difficulty (easy|medium|hard), tags (string[]), ingredients ({name, qty, unit}[]), steps (string[])
+
+  Business rules (enforced client + server):
+    1. Title must be unique — case-insensitive, trimmed
+    2. prepMin + cookMin > 0 and ≤ 1440 (24 hours)
+    3. Ingredients: min 1, max 50; no duplicate names (case-insensitive)
+    4. Tags: max 5; each 2–20 chars matching ^[a-z0-9-]+$
+    5. Steps: each 5–500 chars; max 30 steps
+
+rules:
+  proposal:
+    - Keep proposals concise and grounded in the existing scaffold patterns
+    - Always include a Non-goals section
+    - Reference relevant existing files (e.g. recipes-example) to anchor the approach
+  tasks:
+    - Break tasks into chunks that map to a single file or route handler
+    - Note which business rules each task must enforce
+    - Flag tasks that require both client-side and server-side changes
