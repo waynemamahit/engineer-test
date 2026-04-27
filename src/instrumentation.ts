@@ -1,7 +1,7 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     const { connectDB } = await import('./lib/db');
-    const { RecipeModel } = await import('./lib/schemas/recipe');
+    const { RecipeModel } = await import('./lib/recipe-model');
     const { seed } = await import('../scripts/seed');
     try {
       await connectDB();

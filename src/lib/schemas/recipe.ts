@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import mongoose, { type Document, type Model } from 'mongoose';
 
 // ---------------------------------------------------------------------------
 // Zod schemas — define SHAPE only.
@@ -29,6 +28,48 @@ export const RecipeSchema = z.object({
 
 export type TCreateRecipeInput = z.infer<typeof RecipeSchema>;
 
+// ---------------------------------------------------------------------------
+// RecipeInputSchema — extends RecipeSchema with business-rule enforcement
+// (rules 2–5; rule 1 "unique title" is server-only and checked in API handlers)
+// ---------------------------------------------------------------------------
+
+export const RecipeInputSchema = RecipeSchema.extend({
+  tags: z.array(
+    z.string().regex(/^[a-z0-9-]+$/, 'Tag must match ^[a-z0-9-]+$').min(2).max(20)
+  ).max(5, 'Maximum 5 tags allowed'),
+  steps: z.array(z.string().min(5, 'Each step must be at least 5 characters').max(500, 'Each step must be at most 500 characters')).min(1, 'At least 1 step is required').max(30, 'Maximum 30 steps allowed'),
+}).superRefine((data, ctx) => {
+  // Rule 2: total time must be between 1 and 1440 inclusive
+  const totalTime = data.prepMin + data.cookMin;
+  if (totalTime === 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Total time (prepMin + cookMin) must be greater than 0', path: ['prepMin'] });
+  } else if (totalTime > 1440) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Total time (prepMin + cookMin) must not exceed 1440 minutes', path: ['prepMin'] });
+  }
+
+  // Rule 3: ingredient count (1–50) and no duplicate names (case-insensitive)
+  if (data.ingredients.length === 0) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'At least 1 ingredient is required', path: ['ingredients'] });
+  } else if (data.ingredients.length > 50) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Maximum 50 ingredients allowed', path: ['ingredients'] });
+  } else {
+    const names = data.ingredients.map((i) => i.name.trim().toLowerCase());
+    const seen = new Set<string>();
+    for (const name of names) {
+      if (seen.has(name)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Ingredient names must be unique (case-insensitive)', path: ['ingredients'] });
+        break;
+      }
+      seen.add(name);
+    }
+  }
+
+  // Rule 4: tag format — handled by z.string().regex() above; count handled by .max()
+  // Rule 5: step rules — handled by z.string().min/max() above; count handled by .max()
+});
+
+export type TRecipeInput = z.infer<typeof RecipeInputSchema>;
+
 export const RecipeDocumentSchema = RecipeSchema.extend({
   _id: z.string(),
   createdAt: z.date(),
@@ -36,42 +77,3 @@ export const RecipeDocumentSchema = RecipeSchema.extend({
 });
 
 export type TRecipeDocument = z.infer<typeof RecipeDocumentSchema>;
-
-// ---------------------------------------------------------------------------
-// Mongoose schema
-// ---------------------------------------------------------------------------
-
-const ingredientMongooseSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true },
-    qty: { type: Number, required: true },
-    unit: { type: String, required: true },
-  },
-  { _id: false }
-);
-
-const recipeMongooseSchema = new mongoose.Schema(
-  {
-    title: { type: String, required: true, trim: true },
-    description: { type: String, required: true },
-    servings: { type: Number, required: true },
-    prepMin: { type: Number, required: true },
-    cookMin: { type: Number, required: true },
-    difficulty: {
-      type: String,
-      enum: ['easy', 'medium', 'hard'],
-      required: true,
-    },
-    tags: [{ type: String }],
-    ingredients: [ingredientMongooseSchema],
-    steps: [{ type: String }],
-  },
-  {
-    timestamps: true,
-  }
-);
-
-// HMR-safe model creation (prevents "Cannot overwrite model" error in Next.js dev)
-export const RecipeModel: Model<TCreateRecipeInput & Document> =
-  (mongoose.models['Recipe'] as Model<TCreateRecipeInput & Document> | undefined) ??
-  mongoose.model<TCreateRecipeInput & Document>('Recipe', recipeMongooseSchema);

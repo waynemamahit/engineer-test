@@ -77,7 +77,11 @@ The system SHALL enforce a maximum of 5 tags, each between 2 and 20 characters a
 ---
 
 ### Requirement: Enforce step rules
-The system SHALL require each step to be between 5 and 500 characters, with at most 30 steps.
+The system SHALL require at least 1 step, each between 5 and 500 characters, with at most 30 steps.
+
+#### Scenario: Zero steps rejected
+- **WHEN** the steps array is empty
+- **THEN** validation SHALL fail
 
 #### Scenario: Step shorter than 5 characters rejected
 - **WHEN** any step has fewer than 5 characters

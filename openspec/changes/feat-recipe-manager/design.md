@@ -64,9 +64,11 @@ Forms use React Hook Form or plain `useState` (plain `useState` matches the exam
 
 A controlled MUI `<Dialog>` confirms deletion before firing the `DELETE` request. No extra package needed.
 
-### 6. Pagination strategy — offset pagination via `page` + `limit` query params
+### 6. Scrollable list strategy — `limit=100` client-side request
 
-The spec allows “paginated or scrollable list”. We implement offset pagination (`page` / `limit`) on the API. The `recipeKeys.list()` factory uses `page` (not `cursor`) as the filter field to match.
+The spec allows "paginated or scrollable list". The API implements offset pagination (`page` / `limit`). The list page chooses the scrollable strategy: it requests `limit=100` to load the full dataset in one call, keeping the UI simple with no pagination controls.
+
+**Why over pagination controls**: For 100 records, a single fetch is fast and avoids the complexity of next/prev buttons, page state, and partial-load tag options. The `recipeKeys.list()` factory uses `page` (not `cursor`) as the filter field to match.
 
 ### 7. Tag filter options — derived from the loaded recipe list
 
@@ -76,13 +78,25 @@ The tag multi-select filter needs a list of options. We derive them client-side 
 
 **Trade-off**: When search is active the option list shrinks to tags visible in the filtered result set. Acceptable for this scope.
 
-### 8. ReDoS mitigation — escape user input before `$regex`
+### 8. Search debounce — `useDeferredValue` instead of `setTimeout`
+
+The search input in `src/app/recipes/page.tsx` wraps the `q` state value in React's `useDeferredValue`. The text field updates on every keystroke, but the deferred value — which drives the `useQuery` key and fetch — only updates when React has idle capacity.
+
+**Why over `setTimeout`**: No manual timer management or cleanup needed; integrates with React's concurrent scheduler; no extra state variable. Behaviour is equivalent to a 300 ms debounce under normal typing speed.
+
+**Alternative**: `useState` + `useEffect` with `setTimeout`/`clearTimeout`. More code, same effect, higher risk of stale-closure bugs.
+
+### 9. ReDoS mitigation — escape user input before `$regex`
 
 The `q` query param is passed directly into a MongoDB `$regex`. Without escaping, a crafted pattern like `((a+)+)` can cause catastrophic backtracking. Before constructing the regex, all special regex characters in `q` are escaped (`q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')`). This makes the value a literal string match rather than a pattern.
 
 ## Risks / Trade-offs
 
-- **`$regex` search is O(n)** → For 100 records this is negligible. For large datasets a proper text index would be needed. Acceptable for this scope.- **`$regex` on raw input is a ReDoS risk** → Mitigated by escaping the `q` value before building the regex (see Decision 8).
-- **Tag filter options shrink when search is active** → Derived from current response, not all recipes. Acceptable for this scope (see Decision 7).- **No optimistic UI for delete/edit** → Mutations refetch on settle. Simpler, slightly slower perceived UX. Acceptable given the embedded DB latency is near zero.
+- **`$regex` search is O(n)** → For 100 records this is negligible. For large datasets a proper text index would be needed. Acceptable for this scope.
+- **`$regex` on raw input is a ReDoS risk** → Mitigated by escaping the `q` value before building the regex (see Decision 9).
+- **Tag filter options shrink when search is active** → Derived from current response, not all recipes. Acceptable for this scope (see Decision 7).
+- **`limit=100` is a hard cap** → If the dataset grows beyond 100 recipes, the list will silently truncate. Pagination controls would be needed at that point (see Decision 6).
+- **`useDeferredValue` debounce is scheduler-dependent** → Under sustained load React may batch deferred updates differently. Negligible for a local dev tool. (see Decision 8).
+- **No optimistic UI for delete/edit** → Mutations refetch on settle. Simpler, slightly slower perceived UX. Acceptable given the embedded DB latency is near zero.
 - **Title uniqueness check is server-only** → The client form cannot immediately show "title taken" without a round-trip. A debounced check endpoint could be added but is out of scope.
 - **In-memory DB resets on server restart** → Expected behaviour for the scaffold; not a design flaw.

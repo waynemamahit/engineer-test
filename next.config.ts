@@ -15,6 +15,17 @@ const nextConfig: NextConfig = {
   },
 
   transpilePackages: ['@mui/material', '@mui/system', '@mui/icons-material'],
+
+  webpack(config) {
+    // mongodb optionally requires 'aws4' for AWS authentication — it is not
+    // needed here. Stub it out so webpack stops emitting the "can't resolve"
+    // warning during development and production builds.
+    config.resolve.fallback = {
+      ...config.resolve.fallback,
+      aws4: false,
+    };
+    return config;
+  },
 };
 
 export default nextConfig;

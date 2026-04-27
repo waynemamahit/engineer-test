@@ -2,7 +2,6 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 
 // HMR-safe: keep server across hot-module-reloads
 declare global {
-  // eslint-disable-next-line no-var
   var __mongoMemoryServer__: MongoMemoryServer | undefined;
 }
 

@@ -8,7 +8,6 @@ type MongooseCache = {
 
 // HMR-safe global caching
 declare global {
-  // eslint-disable-next-line no-var
   var __mongoose__: MongooseCache | undefined;
 }
 
